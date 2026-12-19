@@ -1,0 +1,13 @@
+{
+  "name": "accoclix-booking-engine",
+  "description": "Put an Accoclix hotel's booking engine on its own website: the public booking API, the hosted booking page, webhooks, and a check script.",
+  "version": "1.0.0",
+  "author": {
+    "name": "Accoclix",
+    "url": "https://www.accoclix.com"
+  },
+  "homepage": "https://www.accoclix.com/developers/",
+  "repository": "https://github.com/Accoclix/accoclix-booking-engine",
+  "license": "MIT",
+  "keywords": ["hotel", "booking-engine", "pms", "accoclix", "website", "reservations"]
+}

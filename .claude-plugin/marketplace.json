@@ -1,0 +1,26 @@
+{
+  "name": "accoclix",
+  "owner": {
+    "name": "Accoclix"
+  },
+  "metadata": {
+    "description": "Accoclix's official plugins for building on the Accoclix hotel PMS."
+  },
+  "plugins": [
+    {
+      "name": "accoclix-booking-engine",
+      "source": "./plugins/accoclix-booking-engine",
+      "description": "Put an Accoclix hotel's booking engine on its own website: the public booking API, the hosted booking page, webhooks, and a check script.",
+      "version": "1.0.0",
+      "author": {
+        "name": "Accoclix",
+        "url": "https://www.accoclix.com"
+      },
+      "homepage": "https://www.accoclix.com/developers/",
+      "repository": "https://github.com/Accoclix/accoclix-booking-engine",
+      "license": "MIT",
+      "category": "development",
+      "keywords": ["hotel", "booking-engine", "pms", "accoclix", "website", "reservations"]
+    }
+  ]
+}

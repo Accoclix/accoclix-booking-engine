@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Search box for the hosted booking page</title>
+  <style>
+    body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: #14202e; }
+    .page { max-width: 880px; margin: 0 auto; padding: 16px; }
+    .acx-search { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; }
+    .acx-search label { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: .9rem; color: #5d6b7c; }
+    .acx-search input, .acx-search select { font: inherit; color: #14202e; padding: 10px 12px; min-height: 44px; width: 100%;
+      min-width: 0; border: 1px solid #dfe5ec; border-radius: 8px; background: #fff; }
+    .acx-search button { grid-column: 1 / -1; font: inherit; font-weight: 600; min-height: 44px; border: 0; border-radius: 8px;
+      background: #0b6fa4; color: #fff; cursor: pointer; }
+    @media (min-width: 720px) { .acx-search { grid-template-columns: 1fr 1fr 110px 110px auto; } .acx-search button { grid-column: auto; padding: 0 20px; } }
+    pre { background: #f5f7fa; padding: 12px; border-radius: 8px; overflow: auto; font-size: .85rem; }
+  </style>
+</head>
+<body>
+<main class="page">
+  <h1>Way 1: link to the hosted booking page</h1>
+  <p>No booking code on the website. This box opens the hotel's booking page with the search filled in, and passes
+    the page's campaign tags on, so the booking keeps its source.</p>
+
+  <!-- The search box. Set the slug, and the PMS address if it isn't https://new.accoclix.com. -->
+  <form class="acx-search" data-slug="my-hotel" data-base="https://new.accoclix.com" data-lang="en">
+    <label>Check-in <input type="date" name="checkin" required></label>
+    <label>Check-out <input type="date" name="checkout" required></label>
+    <label>Adults <select name="adults"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+    <label>Children <select name="children"><option selected>0</option><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+    <button type="submit">Check availability</button>
+  </form>
+
+  <script>
+    (function () {
+      const form = document.querySelector('.acx-search');
+      const pad = (n) => String(n).padStart(2, '0');
+      const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      const plus = (value, days) => { const [y, m, d] = value.split('-').map(Number); return iso(new Date(y, m - 1, d + days)); };
+      // The browser's today is only a starting point here; the booking page checks the dates in the hotel's time zone.
+      const today = iso(new Date());
+      form.checkin.min = today;
+      form.checkin.value = today;
+      form.checkout.min = plus(today, 1);
+      form.checkout.value = plus(today, 1);
+      form.checkin.addEventListener('change', () => {
+        form.checkout.min = plus(form.checkin.value, 1);
+        if (form.checkout.value <= form.checkin.value) form.checkout.value = plus(form.checkin.value, 1);
+      });
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const base = (form.dataset.base || 'https://new.accoclix.com').replace(/\/+$/, '');
+        const q = new URLSearchParams({
+          checkin: form.checkin.value, checkout: form.checkout.value,
+          adults: form.adults.value, children: form.children.value, lang: form.dataset.lang || document.documentElement.lang || 'en',
+        });
+        // the campaign this visitor came with, so the hotel sees which ad or newsletter brought the booking
+        const here = new URLSearchParams(location.search);
+        for (const k of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'gclid', 'fbclid']) {
+          if (here.get(k)) q.set(k, here.get(k));
+        }
+        location.href = `${base}/book/${encodeURIComponent(form.dataset.slug)}?${q}`;
+      });
+    })();
+  </script>
+
+  <h2>A plain link</h2>
+  <p>Any link works the same way. <code>room</code> shows one room type first:</p>
+  <pre>&lt;a href="https://new.accoclix.com/book/my-hotel?checkin=2027-03-03&amp;checkout=2027-03-05&amp;adults=2&amp;lang=en&amp;room=51"&gt;Book the Double room&lt;/a&gt;</pre>
+
+  <h2>Way 2: the hosted page inside the website</h2>
+  <p>The hosted page also works in an iframe. Before payment it leaves the frame by itself, because the payment page
+    can't run inside one, so nothing else is needed. The frame doesn't resize itself: give it room.</p>
+  <pre>&lt;iframe src="https://new.accoclix.com/book/my-hotel?lang=en" title="Book online"
+        style="width:100%;min-height:900px;border:0"&gt;&lt;/iframe&gt;</pre>
+  <p>The search parameters of a link (<code>checkin</code>, <code>checkout</code>, <code>adults</code>,
+    <code>children</code>, <code>lang</code>, <code>room</code>, the <code>utm_</code> tags) work in the iframe's
+    address too.</p>
+</main>
+</body>
+</html>

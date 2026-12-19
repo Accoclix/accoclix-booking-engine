@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Book your stay</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="page">
+    <h1>Book your stay</h1>
+    <!--
+      The whole booking flow lives in this element. Set the hotel's slug (and the PMS address, if it isn't
+      https://new.accoclix.com). This page is also the return_url: the guest comes back here from the payment page, so the
+      page's origin must be on the hotel's list of allowed website origins.
+      data-dry-run="true" only checks each booking and books nothing. Remove it to go live.
+    -->
+    <div id="accoclix-booking" data-slug="my-hotel" data-base="https://new.accoclix.com" data-lang="en" data-dry-run="true">
+      <p class="muted">Loading…</p>
+    </div>
+  </main>
+  <script type="module" src="booking.js"></script>
+</body>
+</html>
