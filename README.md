@@ -29,7 +29,7 @@ There is no API key.
 Or copy `plugins/accoclix-booking-engine/skills/accoclix-booking-engine` into your project's `.claude/skills/`.
 
 **Claude (claude.ai and the desktop app):** download
-[accoclix-booking-engine.zip](https://www.accoclix.com/developers/accoclix-booking-engine.zip) and upload it under
+[accoclix-booking-engine.zip](https://github.com/Accoclix/accoclix-booking-engine/raw/main/accoclix-booking-engine.zip) and upload it under
 *Settings → Capabilities → Skills*.
 
 **Other assistants** (Cursor, Codex, Copilot, Windsurf, Gemini …): copy [`AGENTS.md`](AGENTS.md) into your project
