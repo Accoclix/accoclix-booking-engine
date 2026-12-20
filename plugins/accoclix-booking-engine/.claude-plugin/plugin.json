@@ -1,7 +1,7 @@
 {
   "name": "accoclix-booking-engine",
   "description": "Put an Accoclix hotel's booking engine on its own website: the public booking API, the hosted booking page, webhooks, and a check script.",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": {
     "name": "Accoclix",
     "url": "https://www.accoclix.com"

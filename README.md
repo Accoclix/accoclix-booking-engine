@@ -67,7 +67,8 @@ The examples are plain on purpose: take their logic into your own stack. The boo
 - Prices only ever come from the PMS. Send the total the guest saw as `expected_total`; a changed price stops the
   booking instead of charging something else.
 - A booking at a live hotel is a real reservation: it closes the room on every channel and emails the guest. Test
-  with `dry_run: true`, and make a real test booking only with the hotel's agreement (and cancel it).
+  with `dry_run: true` or on the sandbox hotel (slug `sandbox`: any origin, nobody emailed, bookings deleted after a
+  day), and make a real test booking only with the hotel's agreement (and cancel it).
 - The API only grows: new fields appear without notice. Ignore what you don't know.
 
 Questions, or something the API should do: [info@accoclix.com](mailto:info@accoclix.com).

@@ -46,6 +46,9 @@ node scripts/check-site.mjs --slug <slug> --origin https://www.hotel.lv
 It needs Node 18 or newer and no packages. It reads the site, checks CORS for the origin, finds a free date, searches,
 quotes and makes a **dry-run** booking. Nothing is booked, charged or emailed.
 
+No slug yet, or the hotel hasn't listed the origins? Build against the **sandbox hotel**: slug `sandbox` on
+`https://new.accoclix.com` (section 6). It takes every origin.
+
 ## 2. The flow
 
 ```
@@ -179,10 +182,20 @@ They are for the website's own records and for ad conversions. The hotel sets th
 
 ## 6. Testing
 
+- **The sandbox hotel**, slug `sandbox` (`https://new.accoclix.com/api/v1/public/sites/sandbox`, hosted page
+  `https://new.accoclix.com/book/sandbox`), is for building and for full test bookings. `GET /sandbox` answers `"sandbox": true`.
+  - Any origin (`localhost`, `Origin: null`) and any http(s) `return_url`.
+  - No email or SMS goes out. Card payments, when it takes them, are Stripe test payments (`4242 4242 4242 4242`).
+  - The guest email decides: `…+code@…` answers `428 email_code_needed` and the code is always `123456`;
+    `…+refuse@…` answers `403 booking_refused`; any other address books at once.
+  - Bookings are deleted after 24 hours with the guests' details. Use made-up guests only.
+  - Shared by everyone: 60 bookings an hour and 300 a day in all. Prefer `dry_run` for repeated tests.
+  - Promo codes `TEST10` and `MINUS20`; up to 4 rooms, group terms from 3. Read everything else from `GET /sandbox`.
+  - `node scripts/check-site.mjs --slug sandbox --origin http://localhost:4321` passes there.
 - `dry_run: true` on `POST /bookings` checks everything a booking would (dates, rate, extras, promo code,
   `expected_total`, the guest, answers, policies, `return_url`) and writes nothing: no booking, no Stripe session, no
   email. It answers `200` with `status: "test"` and a code starting with `TEST`.
-- **Never make a real booking at a live hotel without the hotel's go-ahead.** It is a real reservation: it closes the
+- **Never make a real booking at a live hotel without the hotel's go-ahead.** Test full bookings in the sandbox. It is a real reservation: it closes the
   room on every booking channel and emails the guest. With the go-ahead, the cleanest full test is a rate plan paid
   online: book, reach Stripe's page, go back, and cancel with `/hold/cancel`. The room is free again at once and
   nothing is charged.

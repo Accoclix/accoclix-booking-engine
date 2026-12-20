@@ -7,7 +7,12 @@ with its own booking site **slug**.
 
 - No login, no cookies, no API key. Nothing secret is ever returned.
 - Prices are always computed by the PMS. The website sends dates, guests, the rate plan and extras, never a price.
+- Every price in the answers is the booking site's price: the PMS price with the hotel's own booking-site rule
+  applied, if it set one (for example 5 % less than on the booking sites). Promo codes come off that price, and the
+  booking is made at it.
 - Every change is additive. Fields may be added to answers; nothing is removed or renamed without a new version.
+- To try it out, book the [sandbox hotel](#12-the-sandbox-a-test-hotel): the bookings are real, but nobody is
+  emailed, nothing is charged, and they are deleted after a day.
 - Working with an AI coding assistant? The [Accoclix booking engine skill](https://github.com/Accoclix/accoclix-booking-engine) gives
   Claude this reference, worked examples and a script that checks a hotel's site. Other assistants can read this page
   as Markdown: [https://www.accoclix.com/developers/booking-api.md](https://www.accoclix.com/developers/booking-api.md).
@@ -26,7 +31,8 @@ with its own booking site **slug**.
 9. [Webhooks](#9-webhooks)
 10. [What the hotel sets in the PMS](#10-what-the-hotel-sets-in-the-pms)
 11. [Group sites, own domains and statistics](#11-group-sites-own-domains-and-statistics)
-12. [Amenity keys](#12-amenity-keys)
+12. [The sandbox: a test hotel](#12-the-sandbox-a-test-hotel)
+13. [Amenity keys](#13-amenity-keys)
 
 ---
 
@@ -50,12 +56,16 @@ Booking engine → Website embed & API → Your websites (custom pages)**:
   project on a shared host is fine: `https://*.myhotel-preview.pages.dev` covers every preview upload, such as
   `https://9d82015a.myhotel-preview.pages.dev`.
 
+The [sandbox hotel](#12-the-sandbox-a-test-hotel) takes every origin, `http://localhost` and pages opened from a file
+(`Origin: null`) included, so it can be tried before the hotel lists anything.
+
 Credentials are never allowed. Send no cookies and no `Authorization` header, so `fetch(url, { credentials: 'omit' })`,
 which is the default for cross-origin requests. Answers expose the `Retry-After` header. Server-side calls, such as
 from a static-site build or a serverless function, need no CORS entry.
 
 All bodies are JSON (`Content-Type: application/json`). Dates are `YYYY-MM-DD`, in the hotel's own time zone.
-Money is a number in the hotel's currency, with 2 decimals.
+Money is a number in the hotel's currency, with 2 decimals. A request body may be at most 64 KB
+(`413 request_too_large`).
 
 ## 2. The flow
 
@@ -221,7 +231,7 @@ dates. Query: `lang`. Answer: `Cache-Control: public, max-age=300`.
 - `amenities` is what **every** room of the type has (the guest may get any of them), set in *Settings → Rooms & rates → Room
   types → Amenities*. It comes in display order: grouped, and within a group as the list orders it.
   - `key` is fixed in every language, so a website can pick its own icons. The keys are listed
-    under [Amenity keys](#12-amenity-keys). `own:<id>` is an amenity the hotel added itself.
+    under [Amenity keys](#13-amenity-keys). `own:<id>` is an amenity the hotel added itself.
   - `group` is one of `bathroom`, `view`, `room`, `kitchen`, `media`, `outdoor`, `accessibility`, `smoking`, `other`
     (the hotel's own amenities), and `group_name` is its heading in the answer's language.
   - `highlight` marks the few that sell a room (a view, a balcony, air conditioning, free Wi-Fi …): show those up front,
@@ -686,7 +696,9 @@ the guest leaves Stripe's page; they can come back and pay any time.
 
 ### GET /{slug}/bookings/{code}?email=
 
-The booking again, for a confirmation page. `email` is the address it was booked with, in any letter case.
+The booking again, for a confirmation page. `email` is the address it was booked with, in any letter case. A wrong
+email answers `404 booking_not_found`, the same as a wrong code. The answer never holds the guest's door code or
+check-in link: those go to the guest by email.
 
 ### Gift cards
 
@@ -718,7 +730,9 @@ to the recipient or else the buyer. `accept_terms` is required when the hotel ha
 `ref`, `status` `pending` and `pay_url`: send the buyer there. Stripe sends them back to the hotel's gift card page
 with `?order=<ref>&session_id=<id>` (or `&cancelled=1`).
 
-**POST /{slug}/gift-cards/orders/{ref}/paid** `{ "session_id": "cs_live_…" }`: the PMS asks Stripe. Once paid:
+**POST /{slug}/gift-cards/orders/{ref}/paid** `{ "session_id": "cs_live_…" }`: the PMS asks Stripe.
+`session_id` is required and must be the one Stripe sent back; without it the answer is 404, so the order number alone
+never shows the card. Once paid:
 
 ```json
 { "ref": "GS1A2B3C4D5E6F7A8B", "status": "paid", "title": "Gift card", "value": 100.0, "amount": 100.0,
@@ -1032,6 +1046,8 @@ Switch on `code`. `detail` is for logs and as a fallback message. `field` is the
 | `booking_refused` | 403 | | | Not taken online. The guest contacts the hotel. |
 | `address_blocked` | 403 | | | The internet address is blocked because bots used it. The guest contacts the hotel. |
 | `booking_in_progress` | 409 | | | The same `idempotency_key` is being booked right now. |
+| `idempotency_key_reused` | 409 | idempotency_key | | This key already made a booking for another guest, other dates or another rate plan. Make a new key for each booking attempt. |
+| `request_too_large` | 413 | | `max_bytes` | The request body is over 64 KB. |
 | `booking_failed` | 424 | | | The PMS couldn't book. Nothing was booked; try again. |
 | `payment_start_failed` | 424 | | | Stripe couldn't be reached. The held room is let go within a minute; book again with a new `idempotency_key`. |
 | `payment_check_failed` | 424 | | | Stripe couldn't be asked. Call `/paid` again. |
@@ -1064,8 +1080,9 @@ in front of the PMS replaces a 502's body with its own page, which would lose th
 
 **Idempotency.** `idempotency_key` (8–64 characters of `A–Z a–z 0–9 _ -`) is required. Make a new one for each
 booking attempt, for example when the guest reaches the details step. The same key again returns the same booking
-instead of a second one: a double click, a reload, or a retry after a network error. While the first request is still
-running, a second gets `booking_in_progress`. The key is checked before anything else, so a retry gets its booking
+instead of a second one: a double click, a reload, or a retry after a network error. The retry must be for the same
+guest email (any letter case), dates and rate plan; otherwise it gets `409 idempotency_key_reused` and nothing of the
+first booking. While the first request is still running, a second gets `booking_in_progress`. The key is checked before anything else, so a retry gets its booking
 back even after the room it took is no longer free.
 
 <a id="which-room-the-booking-gets"></a>**Which room the booking gets.** Unless the guest chose the exact room, the PMS picks the best free room of the type,
@@ -1188,10 +1205,13 @@ Every value is a string of at most 300 characters; longer values are cut, and ot
 
 ## 7. Rate limits
 
-The limits are per IP address and per minute:
+The limits are per IP address and per minute. An IPv6 address counts together with its /64 network (one home or
+phone connection).
 
 | Endpoint | Limit |
 |---|---|
+| `GET /{slug}` (the configuration) | 120 |
+| `/logo` | 120 |
 | `/availability` | 60 |
 | `/quote` | 60 |
 | `/room-types` | 60 |
@@ -1214,7 +1234,7 @@ The limits are per IP address and per minute:
 
 Over the limit you get `429 rate_limited` with `Retry-After`. The limits are meant for guests' browsers. A website
 that calls from one server for all its visitors should cache: `/room-types` for 5 minutes, the configuration for a few
-minutes.
+minutes. The [sandbox hotel](#12-the-sandbox-a-test-hotel) also limits bookings for everyone together.
 
 ## 8. Deep links to the hosted booking page
 
@@ -1401,7 +1421,8 @@ subdomain at Accoclix with a CNAME under its Booking site settings; HTTPS is aut
 (`riga-stays.accoclix.com`) answers the same way; one of the app's own addresses, or a
 name under accoclix.com that can't be a group's, answers `404 app_host` (the page shows the app there). A hotel's own
 address for online check-in links answers `{"kind": "checkin", "slug": "", "checkin": {"name", "phone", "email",
-"booking_url"}}` (what isn't set is left out).
+"booking_url"}}` (what isn't set is left out), its own address for payment links `{"kind": "pay", "slug": "",
+"pay": {"name", "phone", "email"}}`.
 
 ### Statistics: POST /track
 
@@ -1432,7 +1453,46 @@ A website with its own booking flow on this API may send `view` and `checkout` f
 `via: "website"`, so the hotel's statistics include it. Searches (`/availability`) and bookings are counted by the PMS
 itself. Robots and browsers signed in to Accoclix are not counted.
 
-## 12. Amenity keys
+## 12. The sandbox: a test hotel
+
+Accoclix runs a test hotel for building and testing a website, so nothing has to be tried on a real hotel:
+
+```
+https://new.accoclix.com/api/v1/public/sites/sandbox
+```
+
+Its hosted booking page is `https://new.accoclix.com/book/sandbox`. It answers like any hotel, with `"sandbox": true`
+in [`GET /{slug}`](#get-slug), and it is kept out of search engines.
+
+**What is in it.** Four room types (Double, Twin, Family Suite, Single), a standard rate with
+higher weekend prices, a non-refundable rate (10 % less) and a bed & breakfast rate, four
+extras (breakfast, parking, late check-out, airport transfer), two questions, the promo codes `TEST10` (10 % off) and
+`MINUS20` (€20 off), up to 4 rooms in one booking with group terms from 3 rooms, stays of up to 14 nights and up to
+365 days ahead, and guests may choose the exact room. Prices are in euros.
+
+**What is different.**
+
+- **Any origin.** The API takes calls from every origin, `http://localhost` and `Origin: null` included, and any
+  http(s) `return_url`.
+- **Nobody is contacted.** No confirmation email, no SMS, no message of any kind leaves the sandbox.
+- **Payments are test payments.** When the sandbox takes card payments, they go through Stripe's test mode: pay
+  with the card `4242 4242 4242 4242`, any future date and any CVC. Nothing is charged. Otherwise every booking is
+  paid at the hotel.
+- **Try the email code and a refused booking on purpose.** The guest's email decides:
+  - an address ending `+code` before the `@` (`anna+code@example.com`) answers
+    [`428 email_code_needed`](#a-code-from-the-guests-email); the code is always `123456`, anything else answers
+    `422 email_code_wrong`;
+  - an address ending `+refuse` (`anna+refuse@example.com`) answers `403 booking_refused`;
+  - any other address books straight away.
+- **Bookings are deleted after 24 hours,** and the guests' details are wiped with them. Use made-up names and
+  addresses, never a real person's.
+- **Shared limits.** Everyone shares the sandbox: at most 60 bookings an hour and 300 a day for all developers
+  together, on top of the [per-address limits](#7-rate-limits). Over that, `429 rate_limited` with `Retry-After`.
+  Use `"dry_run": true` for tests that need no booking.
+- The hotel's settings may change as the sandbox grows. Read them from `GET /{slug}` instead of writing them into
+  your code.
+
+## 13. Amenity keys
 
 The `key` of each amenity in [`/room-types`](#get-slugroom-types) and in the rooms guests may choose, with its English name and group. The keys never change. New ones may be added, so show an unknown key by its `name` with a generic icon. `own:<id>` is an amenity the hotel added itself (group `other`). Highlights are the few that sell a room: show them up front.
 
